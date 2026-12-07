@@ -250,6 +250,26 @@
     "file_origine": "gamma_plast-B620-Y__n.043-050226_"
   },
   {
+    "id": "maceramasterb1250m012026italia",
+    "cliente": "MACERA",
+    "modello": "B1250M",
+    "numero": null,
+    "data": "2026-01-01",
+    "dataNota": "solo anno",
+    "totale": 194200,
+    "file_origine": "MACERA_Master-B1250M-01-2026-ITALIA"
+  },
+  {
+    "id": "maceramasterb1250y012026italia",
+    "cliente": "MACERA",
+    "modello": "B1250Y",
+    "numero": null,
+    "data": "2026-01-01",
+    "dataNota": "solo anno",
+    "totale": 214200,
+    "file_origine": "MACERA_Master-B1250Y-01-2026-ITALIA"
+  },
+  {
     "id": "steelpowerb620mn359281125",
     "cliente": "STEEL POWER",
     "modello": "B620-M",
