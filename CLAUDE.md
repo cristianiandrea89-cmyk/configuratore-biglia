@@ -135,14 +135,16 @@ Le chiavi (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) vanno in `.env` (vedi 
   altrimenti il reload/link diretto su una route diversa da `/` darebbe 404. Variabili
   d'ambiente (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) da impostare nelle Settings del
   progetto Vercel, non nel repo.
-- **Listino Biglia ed. 09/2026** (applicato il 08/11/2026, `data_listino` 2026-09-01; le versioni 01/2026 sono
-  disattivate, non cancellate): prezzi base dei 26 modelli dal file
-  `01_Listino Fornitori/BIGLIA/09-2026 LISTINO ITALIA _CORRENTE.xls` (+3% B620/BMX, +4-4,6% B750/B1250 per la riga
-  ottica asse X ora di serie). Per B750/B1250 la composizione base ha la riga "RIGA OTTICA sull'asse X", l'optional
-  "riga ottica asse X" è stato tolto e c'è la pompa 40 bar a 4.000 €. I prezzi degli accessori con codice sono
-  invariati (144 codici verificati). **Non ancora importati**: i 20 codici nuovi della sezione HAINBUCH e il
-  poligonatore T134-00238, e i testi dei Master ed. 09/2026 (Biglia li invia per e-mail). Backup dello stato 01/2026
-  in OneDrive: 02_Configuratori/CONFIGURATORE BIGLIA/Backup configuratore listino 01-2026….json. Le offerte già fatte mantengono i prezzi 01/2026 (snapshot).
+- **Listino Biglia ed. 09/2026** (prezzi applicati l'08/11/2026; **testi dei Master ed. 09/2026 importati il 09/12/2026**,
+  `data_listino` 2026-09-21; le versioni precedenti sono disattivate, non cancellate): prezzi base dei 26 modelli
+  dai Master 09/2026 (coincidono col file `01_Listino Fornitori/BIGLIA/09-2026 LISTINO ITALIA _CORRENTE.xls`: +3%
+  B620/BMX, +4-4,6% B750/B1250 per la riga ottica asse X ora di serie). Import Master: .doc -> .docx con Word,
+  `scripts/parse-master.mjs`, nuova riga `modelli` + voci per ogni modello (mai update in place), JSON in
+  `scripts/import-output` (gitignorata, ora ed. 09/2026) e `genera-note-voci.mjs`. Novità 09/2026: pompa 40 bar a 4.000 €
+  su B750/B1250, tappo dia.50 D236-00022 (30 €), dispositivo controllo rottura punte su un modello; moltiplicatori MT
+  +~5%. Master e condizioni in OneDrive: 02_Configuratori/Configuratori Biglia/TESTI OFF.2026 (ed. 01/2026 in
+  "Archivio ed. 01-2026"); backup stato 01/2026 nella cartella Configuratori Biglia. Le offerte già fatte mantengono i
+  prezzi originali (snapshot). **Non ancora importati**: i 20 codici HAINBUCH e il poligonatore T134-00238 (non sono nei Master).
 - **Modalità presentazione** (`src/lib/modalitaDemo.js`): aprendo il sito con `?demo=1` si nasconde ciò che non va
   mostrato a terzi (es. Biglia): Bozze, Storico, Aggiorna prezzi, elenco clienti e Suggerimenti da storico (il campo
   Sconto resta visibile); le rotte nascoste rimandano a `/`. Vale solo per la sessione del browser (sessionStorage): chiudendo/riaprendo il sito o aprendolo senza `?demo=1` si torna alla versione completa. Barra bronzo + etichetta DEMO in demo, barra scura + etichetta INTERNO nella versione completa; il pulsante "Esci" (src/lib/accesso.js) azzera lo sblocco e riporta alla password.
