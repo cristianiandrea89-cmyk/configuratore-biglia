@@ -10,6 +10,36 @@
     "file_origine": "gamma plast-B620-Y (DEF.26112026)"
   },
   {
+    "id": "2026049",
+    "cliente": "OCM",
+    "modello": "BMX70Y2",
+    "numero": "2026-049",
+    "data": "2026-11-26",
+    "dataNota": null,
+    "totale": 369630,
+    "file_origine": "2026-049"
+  },
+  {
+    "id": "2026051",
+    "cliente": "OCM",
+    "modello": "BMX45Y2",
+    "numero": "2026-051",
+    "data": "2026-11-26",
+    "dataNota": null,
+    "totale": 260180,
+    "file_origine": "2026-051"
+  },
+  {
+    "id": "riepilogobmx51y2ocmitaliasrl",
+    "cliente": "OCM",
+    "modello": "BMX51Y2",
+    "numero": "2026-050",
+    "data": "2026-11-26",
+    "dataNota": null,
+    "totale": 359600,
+    "file_origine": "RIEPILOGO BMX51Y2 OCM ITALIA SRL"
+  },
+  {
     "id": "gammaplastb620yn454171126",
     "cliente": "GAMMA PLAST",
     "modello": "B620-Y",

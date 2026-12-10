@@ -54,6 +54,171 @@
       }
     ]
   },
+  "BMX70Y2": {
+    "totaleOfferte": 1,
+    "voci": [
+      {
+        "codice": null,
+        "descNorm": "provaesecuzioneprogrammaconvolantino",
+        "conteggio": 1
+      },
+      {
+        "codice": "10.38.18.00",
+        "descNorm": "portapinzaperpinzesempliceconodiamax60mm",
+        "conteggio": 1
+      },
+      {
+        "codice": "T016-00348",
+        "descNorm": "autocentrantea3griffedia210mmforo66mm",
+        "conteggio": 1
+      },
+      {
+        "codice": "T181-00107",
+        "descNorm": "portapinzeperpinzesempliceconodiamax60mminversionemsctnrrido",
+        "conteggio": 1
+      },
+      {
+        "codice": "T016-00428",
+        "descNorm": "autocentrantea3griffedia165mmforo43mm",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00242",
+        "descNorm": "wtopinzaer25predispostopercambiorapidoqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00243",
+        "descNorm": "wtorefintest70barer25predispcambiorapqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00212A",
+        "descNorm": "wtopinzaer25predispostopercambiorapidoqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00213A",
+        "descNorm": "wtorefintest70barer25predispcambiorapqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T012-00818",
+        "descNorm": "setdi2chiaviperer25qfeder32onehandch32unsetinclusonelladotaz",
+        "conteggio": 1
+      }
+    ]
+  },
+  "BMX45Y2": {
+    "totaleOfferte": 5,
+    "voci": [
+      {
+        "codice": null,
+        "descNorm": "kitcontropuntaparallelaalcontromandrinopermettedisostenereil",
+        "conteggio": 5
+      },
+      {
+        "codice": "T181-00201",
+        "descNorm": "portapinzaperpinzeadoppioconodiamax45mmsolosumandrinoprincip",
+        "conteggio": 5
+      },
+      {
+        "codice": "0088-00004",
+        "descNorm": "portautensileradiale16x16",
+        "conteggio": 5
+      },
+      {
+        "codice": "0088-00006",
+        "descNorm": "portautensileradialearretrato16x16",
+        "conteggio": 5
+      },
+      {
+        "codice": "0088-00014",
+        "descNorm": "portautensilefrontale16x16",
+        "conteggio": 5
+      },
+      {
+        "codice": "0088-00008",
+        "descNorm": "portautensilepertroncatura16x16",
+        "conteggio": 5
+      },
+      {
+        "codice": "0088-00029",
+        "descNorm": "portabarenodoppiodia20h75",
+        "conteggio": 5
+      },
+      {
+        "codice": "0088-00019",
+        "descNorm": "portabarenodia20h45",
+        "conteggio": 5
+      },
+      {
+        "codice": "0063-00003",
+        "descNorm": "tappoperrefrigeranteinternodia20",
+        "conteggio": 5
+      },
+      {
+        "codice": "D236-00013",
+        "descNorm": "tappoperportabarenodia20",
+        "conteggio": 5
+      }
+    ]
+  },
+  "BMX51Y2": {
+    "totaleOfferte": 1,
+    "voci": [
+      {
+        "codice": null,
+        "descNorm": "provaesecuzioneprogrammaconvolantino",
+        "conteggio": 1
+      },
+      {
+        "codice": "T181-00072",
+        "descNorm": "portapinzaperpinzesempliceconodiamax60mm",
+        "conteggio": 1
+      },
+      {
+        "codice": "T016-00428",
+        "descNorm": "autocentrantea3griffedia165mmforo46mm",
+        "conteggio": 1
+      },
+      {
+        "codice": "T181-00107",
+        "descNorm": "portapinzeperpinzesempliceconodiamax60mminversionemsctnrrido",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00242",
+        "descNorm": "wtopinzaer25predispostopercambiorapidoqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00243",
+        "descNorm": "wtorefintest70barer25predispcambiorapqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00212A",
+        "descNorm": "wtopinzaer25predispostopercambiorapidoqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T134-00213A",
+        "descNorm": "wtorefintest70barer25predispcambiorapqf",
+        "conteggio": 1
+      },
+      {
+        "codice": "T012-00818",
+        "descNorm": "setdi2chiaviperer25qfeder32onehandch32unsetinclusonelladotaz",
+        "conteggio": 1
+      },
+      {
+        "codice": "10.57.60.00",
+        "descNorm": "portautensileradiale20x20",
+        "conteggio": 1
+      }
+    ]
+  },
   "B1250YS": {
     "totaleOfferte": 2,
     "voci": [
@@ -119,7 +284,7 @@
       },
       {
         "codice": "T016-00428",
-        "descNorm": "autocentrantea3griffedia165mmforo43mm",
+        "descNorm": "autocentrantea3griffedia165mmforo46mm",
         "conteggio": 4
       },
       {
@@ -271,61 +436,6 @@
         "codice": "10.57.72.02.1",
         "descNorm": "tappodia40",
         "conteggio": 15
-      }
-    ]
-  },
-  "BMX45Y2": {
-    "totaleOfferte": 4,
-    "voci": [
-      {
-        "codice": null,
-        "descNorm": "tastatoreelettronicoperlazzeramentoutensiledeltipoabraccioas",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "aspiratorefumicentrifugoperlavorazioniaumidolosmaseriedarwin",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "pompasupplementareavitepressione40barottenibileconforodiusci",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "pistolaperlavaggiomacchinaafinelavoro",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "kitcontropuntaparallelaalcontromandrinopermettedisostenereil",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "sbsmonitoraggiosforzoutensilequestodispositivocontrollaesclu",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "autospegnimentototaledeltorniodopouncertonumerodipezzilavora",
-        "conteggio": 4
-      },
-      {
-        "codice": null,
-        "descNorm": "sostituzionedotazioneportautensilipertornituraesterna16x16co",
-        "conteggio": 4
-      },
-      {
-        "codice": "T181-00201",
-        "descNorm": "portapinzaperpinzeadoppioconodiamax45mmsolosumandrinoprincip",
-        "conteggio": 4
-      },
-      {
-        "codice": "0088-00004",
-        "descNorm": "portautensileradiale16x16",
-        "conteggio": 4
       }
     ]
   },

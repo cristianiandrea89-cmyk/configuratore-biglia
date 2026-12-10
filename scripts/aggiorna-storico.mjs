@@ -1,8 +1,8 @@
 // Aggiorna in modo INCREMENTALE l'archivio delle offerte Biglia storiche (pagina Storico + Suggerimenti)
-// partendo dai file Word nelle cartelle OFFERTE <anno> su OneDrive.
+// partendo dai file Word e PDF nelle cartelle OFFERTE <anno> su OneDrive.
 //
 // Cosa fa:
-//  1. cerca in 04_Offerte/OFFERTE <anno> i file (.doc/.docx) il cui nome contiene un modello Biglia;
+//  1. cerca in 04_Offerte/OFFERTE <anno> i file (.doc/.docx/.pdf) il cui nome contiene un modello Biglia;
 //  2. salta quelli già presenti in src/data/offerteStoriche.json (stesso id = nome file normalizzato,
 //     o stessa offerta cliente|modello|numero);
 //  3. converte in .docx i .doc nuovi (Word, via PowerShell) ed estrae cliente, modello, numero, data,
@@ -10,10 +10,12 @@
 //  4. riscrive offerteStoriche.json, offerteStoricheTesti.json e suggerimentiStorici.json.
 //
 // Uso:  node scripts/aggiorna-storico.mjs [--dry-run] [--anni 2026,2027] [--radice <cartella 04_Offerte>]
-// Richiede Word installato (solo per convertire i .doc) e la cartella OneDrive sincronizzata.
+// Richiede Word installato (solo per convertire i .doc), Poppler/pdftotext (solo per i .pdf) e la cartella OneDrive sincronizzata.
+// Se esiste sia il Word sia il PDF della stessa offerta (stesso nome), si legge il Word (docx > doc > pdf).
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { join, basename, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { homedir } from 'node:os'
 import { tmpdir } from 'node:os'
 import JSZip from 'jszip'
 import { DOMParser } from '@xmldom/xmldom'
@@ -114,22 +116,25 @@ for (const anno of ANNI) {
   for (const p of camminaFile(cartellaAnno)) {
     const nome = basename(p)
     const est = extname(nome).toLowerCase()
-    if (!['.doc', '.docx'].includes(est) || nome.startsWith('~$')) continue
+    if (!['.doc', '.docx', '.pdf'].includes(est) || nome.startsWith('~$')) continue
     const senzaEst = nome.slice(0, -est.length)
     let modello = modelloDaTesto(senzaEst)
     // Nome file senza modello (es. "titanus-biglia (n.306-...)"): si cerca "biglia" e il modello si legge dal testo.
-    if (!modello && !/biglia/i.test(senzaEst)) continue
+    // Le offerte generate dal configuratore hanno il solo numero come nome (es. "2026-049.pdf"): si leggono dal testo.
+    const nomeSoloNumero = /^\d{4}-\d{3}(?!\d)/.test(senzaEst)
+    if (!modello && !/biglia/i.test(senzaEst) && !nomeSoloNumero) continue
     const id = normalizza(senzaEst)
     if (idEsistenti.has(id) || ignorati.has(id)) continue
     candidati.push({ percorso: p, nome: senzaEst, est, id, modello, anno })
   }
 }
 
-// un .docx e il suo .doc con lo stesso nome: si tiene il .docx
+// stessa offerta in più formati con lo stesso nome: si tiene il più ricco (.docx, poi .doc, poi .pdf)
+const PRIORITA_EST = { '.docx': 3, '.doc': 2, '.pdf': 1 }
 const perId = new Map()
 for (const c of candidati) {
   const e = perId.get(c.id)
-  if (!e || (e.est === '.doc' && c.est === '.docx')) perId.set(c.id, c)
+  if (!e || PRIORITA_EST[c.est] > PRIORITA_EST[e.est]) perId.set(c.id, c)
 }
 const nuovi = [...perId.values()]
 console.log(`File Biglia trovati in ${ANNI.join(', ')} non ancora in archivio: ${nuovi.length}`)
@@ -157,7 +162,35 @@ function comandoConversione(src, dst) {
   ].join('\n')
   return Buffer.from(codice, 'utf16le').toString('base64')
 }
+// pdftotext (Poppler): sul PATH oppure nella cartella di installazione di winget.
+function trovaPdftotext() {
+  try {
+    execFileSync('pdftotext', ['-v'], { stdio: 'ignore' })
+    return 'pdftotext'
+  } catch {
+    /* non sul PATH: si cerca nei pacchetti winget */
+  }
+  const base = join(homedir(), 'AppData/Local/Microsoft/WinGet/Packages')
+  try {
+    for (const pkg of readdirSync(base).filter((d) => /poppler/i.test(d))) {
+      for (const v of readdirSync(join(base, pkg)).filter((d) => /^poppler/i.test(d))) {
+        const exe = join(base, pkg, v, 'Library/bin/pdftotext.exe')
+        if (existsSync(exe)) return exe
+      }
+    }
+  } catch {
+    /* cartella winget assente */
+  }
+  return null
+}
+function righeDaPdf(percorso) {
+  const exe = trovaPdftotext()
+  if (!exe) throw new Error('pdftotext non trovato')
+  const testo = execFileSync(exe, ['-enc', 'UTF-8', percorso, '-'], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 })
+  return testo.split(/\r?\n/).map((r) => r.trim()).filter(Boolean)
+}
 function perLettura(c, i) {
+  if (c.est === '.pdf') return c.percorso
   if (c.est === '.docx') return c.percorso
   const dst = join(cartellaTmp, `${String(i).padStart(3, '0')}.docx`)
   try {
@@ -191,6 +224,7 @@ function totaleDa(righe) {
   return max && max >= 50000 ? max : null
 }
 
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
 const aggiunte = []
 let i = 0
 for (const c of nuovi) {
@@ -199,14 +233,19 @@ for (const c of nuovi) {
   if (!lettura) continue
   let righe = []
   try {
-    righe = await paragrafi(lettura)
+    righe = c.est === '.pdf' ? righeDaPdf(lettura) : await paragrafi(lettura)
+    if (c.est === '.pdf' && righe.length < 5) {
+      console.warn(`  PDF senza testo leggibile (scansione?), saltato: ${c.nome}`)
+      ignorati.add(c.id)
+      continue
+    }
   } catch {
     console.warn(`  file illeggibile: ${c.nome}`)
     continue
   }
   if (!c.modello) {
     // "Mod. B 620 YS" è la seconda riga del titolo macchina nelle offerte Biglia.
-    const riga = righe.find((r) => /^Mod.s*S/i.test(r))
+    const riga = righe.find((r) => /^Mod\.?\s*\S/i.test(r))
     c.modello = riga ? modelloDaTesto(riga) : null
     if (!c.modello) {
       console.warn(`  modello non riconosciuto, saltata (non verrà più riprovata): ${c.nome}`)
@@ -214,7 +253,11 @@ for (const c of nuovi) {
       continue
     }
   }
-  const { numero, data, rev, confOrd } = numeroEData(c.nome)
+  const { numero: numeroNome, data: dataNome, rev, confOrd } = numeroEData(c.nome)
+  // Offerte del configuratore: numero ("OFFERTA N° 2026-049") e data ("Roma, 26 novembre 2026") stanno nel testo.
+  const numero = numeroNome || righe.join('\n').match(/OFFERTA\s*N[°º.]*\s*(\d{4}-\d{2,3})/i)?.[1] || null
+  const dataTesto = righe.slice(0, 5).join(' ').match(/(\d{1,2})\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\s+(\d{4})/i)
+  const data = dataNome || (dataTesto ? `${dataTesto[3]}-${String(MESI.indexOf(dataTesto[2].toLowerCase()) + 1).padStart(2, '0')}-${dataTesto[1].padStart(2, '0')}` : null)
   const o = {
     id: c.id,
     cliente: canonicalizza(clienteDaPercorso(c.percorso, c.nome, c.anno)),
