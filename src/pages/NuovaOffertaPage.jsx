@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchClienti, trovaOCreaCliente } from '../lib/clienti'
 import { fetchModelliAttivi, fetchModelloConVoci, fetchCondizioniStandard } from '../lib/modelli'
 import { creaOfferta, aggiornaOfferta, fetchOfferta } from '../lib/offerte'
@@ -12,6 +12,8 @@ import TotaleBar from '../components/TotaleBar'
 import NomeUtenteInline from '../components/NomeUtenteInline'
 import { calcolaSconto, leggiPercentuale } from '../lib/sconto'
 import { SERVIZI, leggiImporto, righeServizi } from '../lib/servizi'
+import { abbinaVoci, richiesteDaTesto } from '../lib/ripartenza'
+import offerteStoriche from '../data/offerteStoriche.json'
 import { modalitaDemo } from '../lib/modalitaDemo'
 import Button from '../components/Button'
 import { separaTitoloVoce, separaCaratteristicheTecniche, raggruppaSpecifiche, MACRO_SEZIONE_RE } from '../lib/testoVoce'
@@ -94,6 +96,8 @@ function raggruppa(voci) {
   return { optionalMacchina, versioniAlternative, accessoriPerGruppo }
 }
 
+const formattaEuro = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n)
+
 const CAMPI_CONDIZIONI = [
   ['consegna', 'Consegna'],
   ['resa', 'Resa'],
@@ -115,6 +119,12 @@ export default function NuovaOffertaPage() {
   // l'offerta esistente invece di crearne una nuova.
   const [bozza, setBozza] = useState(null)
   const [bozzaApplicata, setBozzaApplicata] = useState(false)
+
+  // Ripartenza (?da=<offerta dell'app> oppure ?storica=<offerta d'archivio>): precompila una offerta NUOVA.
+  const [parametri] = useSearchParams()
+  const daId = modificaId ? null : parametri.get('da')
+  const storicaId = modificaId || modalitaDemo() ? null : parametri.get('storica')
+  const [origine, setOrigine] = useState(null)
 
   const [clienti, setClienti] = useState([])
   const [nomeCliente, setNomeCliente] = useState('')
@@ -148,12 +158,13 @@ export default function NuovaOffertaPage() {
     // In modalità modifica le condizioni arrivano dalla bozza stessa (sotto):
     // caricare qui anche quelle standard creerebbe una corsa fra le due
     // risposte, rischiando di sovrascrivere quelle salvate con i default.
-    if (!modificaId) {
+    // Stesso discorso ripartendo da un'offerta dell'app: le condizioni si copiano da quella.
+    if (!modificaId && !daId) {
       fetchCondizioniStandard()
         .then((c) => c && setCondizioni(c))
         .catch((e) => setErrore(e.message))
     }
-  }, [modificaId])
+  }, [modificaId, daId])
 
   // Carica la bozza da riprendere e precompila cliente/modello: le voci/
   // quantità/condizioni vengono applicate più sotto, quando il modello (con
@@ -170,6 +181,49 @@ export default function NuovaOffertaPage() {
       })
       .catch((e) => setErrore(e.message))
   }, [modificaId])
+
+  // Carica l'offerta di partenza e sceglie la versione attiva dello stesso modello.
+  useEffect(() => {
+    if (!daId && !storicaId) {
+      setOrigine(null)
+      return
+    }
+    if (!modelli.length) return
+    const carica = daId
+      ? fetchOfferta(daId).then((o) => ({
+          tipo: 'app',
+          etichetta: `offerta n. ${o.numero}`,
+          codice: o.modelli.codice,
+          totale: Number(o.totale),
+          offerta: o,
+        }))
+      : import('../data/offerteStoricheTesti.json').then((mod) => {
+          const o = offerteStoriche.find((x) => x.id === storicaId)
+          if (!o) throw new Error('Offerta di archivio non trovata.')
+          return {
+            tipo: 'archivio',
+            etichetta: `offerta di archivio ${o.numero ? 'n. ' + o.numero + ' ' : ''}(${o.cliente})`,
+            codice: o.modello,
+            totale: o.totale,
+            cliente: o.cliente,
+            righe: mod.default[o.id] || [],
+          }
+        })
+    carica
+      .then((o) => {
+        const attivo = modelli.find((m) => m.codice === o.codice)
+        if (!attivo) throw new Error(`Il modello ${o.codice} non è più a listino.`)
+        setOrigine(o)
+        if (o.tipo === 'app') {
+          const s = o.offerta
+          setNomeCliente(s.clienti?.ragione_sociale || '')
+          setSconto(s.sconto_percentuale ? String(Number(s.sconto_percentuale)).replace('.', ',') : '')
+          setImportiServizi(Object.fromEntries(SERVIZI.map((x) => [x.campo, s[x.campo] ? String(Number(s[x.campo])).replace('.', ',') : ''])))
+        }
+        setModelloId(attivo.id)
+      })
+      .catch((e) => setErrore(e.message))
+  }, [daId, storicaId, modelli])
 
   useEffect(() => {
     // Ogni volta che si (ri)sceglie un modello, tutte le sezioni tornano
@@ -210,6 +264,24 @@ export default function NuovaOffertaPage() {
             validita_offerta: bozza.validita_offerta,
           })
           setBozzaApplicata(true)
+        } else if (origine && !origine.applicata && origine.codice === m.codice) {
+          const richieste =
+            origine.tipo === 'app'
+              ? origine.offerta.voci_selezionate.map((v) => ({
+                  codice: v.codice_snapshot,
+                  gruppo: v.voci_opzionali?.gruppo,
+                  descrizione: v.descrizione_snapshot,
+                  quantita: v.quantita,
+                }))
+              : richiesteDaTesto(origine.righe, m.voci_opzionali)
+          const { scelte, mancanti } = abbinaVoci(richieste || [], m.voci_opzionali)
+          setSelezionate(new Set(scelte.keys()))
+          setQuantita(new Map([...scelte].filter(([, q]) => q > 1)))
+          if (origine.tipo === 'app') {
+            const s = origine.offerta
+            setCondizioni(Object.fromEntries(CAMPI_CONDIZIONI.map(([campo]) => [campo, s[campo]])))
+          }
+          setOrigine({ ...origine, applicata: true, mancanti, copiaListino: richieste === null, idScelti: [...scelte.keys()] })
         } else {
           setSelezionate(new Set())
         }
@@ -393,6 +465,13 @@ export default function NuovaOffertaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asaAttivo, modello])
 
+  // Ripartenza: voci riprese ma tolte perché non compatibili con il mandrino attivo (da dire, non da nascondere).
+  const escluseMandrino = !origine?.idScelti || !asaAttivo
+    ? []
+    : Object.entries(accessoriPerGruppo)
+        .filter(([gruppo]) => ASA_NEL_GRUPPO_RE.test(gruppo) && !chiaviCorrispondono(asaAttivo, chiaveAsa(gruppo)))
+        .flatMap(([, voci]) => voci.filter((v) => origine.idScelti.includes(v.id)))
+
   const totale = useMemo(() => {
     if (!modello) return 0
     const sommaVoci = vociSelezionate.reduce((sum, v) => sum + Number(v.prezzo) * (quantita.get(v.id) || 1), 0)
@@ -487,6 +566,50 @@ export default function NuovaOffertaPage() {
       </div>
 
       {caricamento && <p className="mt-6 text-sm text-dgray/70">Caricamento modello…</p>}
+
+      {origine?.applicata && modello?.codice === origine.codice && (
+        <div className="mt-6 rounded-sm border border-bronze bg-bronze/10 px-4 py-3 text-sm text-dgray">
+          <p className="font-semibold">Nuova offerta partendo da: {origine.etichetta}</p>
+          <p className="mt-1">
+            Prezzi aggiornati al listino attuale.
+            {origine.totale ? ` Totale di allora ${formattaEuro(origine.totale)}, adesso ${formattaEuro(totale)}.` : ''}
+          </p>
+          {origine.tipo === 'archivio' && !origine.copiaListino && (
+            <p className="mt-1">
+              {origine.idScelti.length - escluseMandrino.length} voci riconosciute dal testo del documento: <strong>controllale prima di generare</strong>. Sconto e
+              servizi vanno reinseriti.
+            </p>
+          )}
+          {origine.copiaListino && (
+            <p className="mt-1">Il documento riporta il listino accessori completo: nessuna voce preselezionata, scegli a mano.</p>
+          )}
+          {escluseMandrino.length > 0 && (
+            <div className="mt-1">
+              <p>Presenti allora ma tolte perché non compatibili con il mandrino scelto:</p>
+              <ul className="list-disc list-inside text-xs">
+                {escluseMandrino.map((v) => (
+                  <li key={v.id}>{[v.codice, v.descrizione.slice(0, 80)].filter(Boolean).join(' ')}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {origine.mancanti?.length > 0 && (
+            <div className="mt-1">
+              <p>Voci non più presenti nel listino attuale:</p>
+              <ul className="list-disc list-inside text-xs">
+                {origine.mancanti.map((d) => (
+                  <li key={d}>{d.slice(0, 90)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {origine.cliente && !nomeCliente.trim() && (
+            <button type="button" onClick={() => setNomeCliente(origine.cliente)} className="mt-1 font-semibold text-bronze hover:underline">
+              Usa il cliente «{origine.cliente}»
+            </button>
+          )}
+        </div>
+      )}
 
       {modello && !caricamento && (popolariVoci.length > 0 || ultimaConfig?.voci?.length > 0) && (
         <section className="mt-8 border border-bronze/40 bg-bronze/5 rounded-sm px-4 py-3">

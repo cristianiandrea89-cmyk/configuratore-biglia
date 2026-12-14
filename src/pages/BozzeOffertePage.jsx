@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Trash2, ChevronRight, Eye, Check, X } from 'lucide-react'
+import { Trash2, ChevronRight, Eye, Check, X, Copy } from 'lucide-react'
 import { fetchBozze, eliminaBozza } from '../lib/offerte'
 
 function formattaPrezzo(prezzo) {
@@ -88,6 +88,13 @@ export default function BozzeOffertePage() {
                 className="shrink-0 p-2 text-dgray/50 hover:text-bronze transition-colors"
               >
                 <Eye size={16} />
+              </Link>
+              <Link
+                to={`/?da=${b.id}`}
+                title="Nuova offerta da questa"
+                className="shrink-0 p-2 text-dgray/50 hover:text-bronze transition-colors"
+              >
+                <Copy size={16} />
               </Link>
               {confermaId === b.id ? (
                 <span className="flex shrink-0 items-center gap-1 text-sm">

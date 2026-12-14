@@ -125,10 +125,13 @@ export default function OffertaDettaglioPage() {
       </p>
       <p className="text-sm text-dgray/70">Inserito da {offerta.creato_da}</p>
 
-      <div className="mt-4 flex gap-3">
+      <div className="mt-4 flex flex-wrap gap-3">
         <Button variant="primary" onClick={handleScaricaWord} disabled={generazioneWord}>
           {generazioneWord ? 'Generazione Word…' : 'Scarica Word'}
         </Button>
+        <Link to={`/?da=${offerta.id}`}>
+          <Button variant="secondary">Nuova offerta da questa</Button>
+        </Link>
         {offerta.stato === 'bozza' && (
           <Link to={`/offerte/${offerta.id}/modifica`}>
             <Button variant="secondary">Continua configurazione</Button>

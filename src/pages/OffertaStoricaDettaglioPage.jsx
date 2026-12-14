@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import offerteStoriche from '../data/offerteStoriche.json'
+import Button from '../components/Button'
 import { separaTitoloVoce } from '../lib/testoVoce'
 
 function formattaPrezzo(prezzo) {
@@ -74,6 +75,10 @@ export default function OffertaStoricaDettaglioPage() {
       <p className="mt-3 text-xs text-dgray/60">
         Offerta ricostruita dall'archivio Word aziendale (file: {offerta.file_origine}). Testo di sola consultazione.
       </p>
+
+      <Link to={`/?storica=${offerta.id}`} className="mt-4 inline-block">
+        <Button variant="secondary">Nuova offerta da questa</Button>
+      </Link>
 
       <section className="mt-6">
         {caricamentoTesto && <p className="text-sm text-dgray/70">Caricamento testo offerta…</p>}
