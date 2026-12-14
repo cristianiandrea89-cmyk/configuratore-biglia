@@ -11,6 +11,7 @@ import VoceOpzionaleRow from '../components/VoceOpzionaleRow'
 import TotaleBar from '../components/TotaleBar'
 import NomeUtenteInline from '../components/NomeUtenteInline'
 import { calcolaSconto, leggiPercentuale } from '../lib/sconto'
+import { SERVIZI, leggiImporto, righeServizi } from '../lib/servizi'
 import { modalitaDemo } from '../lib/modalitaDemo'
 import Button from '../components/Button'
 import { separaTitoloVoce, separaCaratteristicheTecniche, raggruppaSpecifiche, MACRO_SEZIONE_RE } from '../lib/testoVoce'
@@ -118,6 +119,7 @@ export default function NuovaOffertaPage() {
   const [clienti, setClienti] = useState([])
   const [nomeCliente, setNomeCliente] = useState('')
   const [sconto, setSconto] = useState('') // % di sconto, testo libero (facoltativo)
+  const [importiServizi, setImportiServizi] = useState({}) // trasporto/installazione, testo libero (facoltativi)
   const [modelli, setModelli] = useState([])
   const [modelloId, setModelloId] = useState('')
   const [modello, setModello] = useState(null)
@@ -163,6 +165,7 @@ export default function NuovaOffertaPage() {
         setBozza(o)
         setNomeCliente(o.clienti?.ragione_sociale || '')
         setSconto(o.sconto_percentuale ? String(o.sconto_percentuale).replace('.', ',') : '')
+        setImportiServizi(Object.fromEntries(SERVIZI.map((s) => [s.campo, o[s.campo] ? String(Number(o[s.campo])).replace('.', ',') : ''])))
         setModelloId(o.modello_id)
       })
       .catch((e) => setErrore(e.message))
@@ -397,6 +400,14 @@ export default function NuovaOffertaPage() {
   }, [modello, vociSelezionate, quantita])
 
   const scontoCalcolato = useMemo(() => calcolaSconto(totale, leggiPercentuale(sconto)), [totale, sconto])
+  const serviziQuotati = righeServizi(Object.fromEntries(SERVIZI.map((s) => [s.campo, leggiImporto(importiServizi[s.campo])])))
+  // Allinea i testi delle condizioni ai servizi quotati (solo su richiesta del venditore).
+  const adeguaCondizioni = () =>
+    setCondizioni((prev) => ({
+      ...prev,
+      ...(leggiImporto(importiServizi.costo_trasporto) ? { resa: 'Franco Vostro stabilimento' } : {}),
+      ...(leggiImporto(importiServizi.costo_installazione) ? { messa_in_funzione: 'Come da voce “Installazione e corso d’istruzione”.' } : {}),
+    }))
 
   async function handleGenera() {
     if (salvataggio) return
@@ -418,6 +429,9 @@ export default function NuovaOffertaPage() {
         condizioni,
         // undefined = non inviare la colonna (funziona anche prima della migrazione); null = rimuovi.
         scontoPercentuale: leggiPercentuale(sconto) ?? (bozza?.sconto_percentuale ? null : undefined),
+        servizi: Object.fromEntries(
+          SERVIZI.map((s) => [s.campo, leggiImporto(importiServizi[s.campo]) ?? (bozza?.[s.campo] ? null : undefined)])
+        ),
       }
       if (modificaId) {
         await aggiornaOfferta(modificaId, payload)
@@ -817,6 +831,42 @@ export default function NuovaOffertaPage() {
           })}
 
           <section>
+            <h2 className="font-heading text-lg font-bold uppercase text-dgray mb-1">Trasporto e installazione</h2>
+            <p className="text-xs text-dgray/60 mb-2">Facoltativi: si sommano al totale e non vengono scontati.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {SERVIZI.map((s) => (
+                <div key={s.campo}>
+                  <label htmlFor={s.campo} className="block text-sm font-medium text-dgray mb-1">{s.etichetta} (€)</label>
+                  <input
+                    id={s.campo}
+                    type="text"
+                    inputMode="decimal"
+                    value={importiServizi[s.campo] || ''}
+                    onChange={(e) => setImportiServizi((prev) => ({ ...prev, [s.campo]: e.target.value }))}
+                    placeholder="non quotato"
+                    className="w-full border border-gray/40 rounded-sm px-3 py-2 text-sm focus:outline-none focus:border-bronze"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImportiServizi((prev) => ({ ...prev, [s.campo]: String(s.proposto) }))}
+                    className="mt-1 text-xs text-bronze hover:underline"
+                  >
+                    Usa {s.proposto.toLocaleString('it-IT', { useGrouping: 'always' })} €
+                  </button>
+                </div>
+              ))}
+            </div>
+            {serviziQuotati.length > 0 && (
+              <p className="mt-2 text-xs text-dgray">
+                Controlla “Resa” e “Messa in funzione” qui sotto: il testo standard esclude il trasporto e indica 2.000 € a giornata.{' '}
+                <button type="button" onClick={adeguaCondizioni} className="font-semibold text-bronze hover:underline">
+                  Adegua i testi
+                </button>
+              </p>
+            )}
+          </section>
+
+          <section>
             <h2 className="font-heading text-lg font-bold uppercase text-dgray mb-2">Condizioni di fornitura</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {CAMPI_CONDIZIONI.map(([campo, label]) => (
@@ -840,7 +890,7 @@ export default function NuovaOffertaPage() {
       )}
 
       {modello && (
-        <TotaleBar totale={totale} sconto={{ valore: sconto, onChange: setSconto, calcolo: scontoCalcolato }}>
+        <TotaleBar totale={totale} sconto={{ valore: sconto, onChange: setSconto, calcolo: scontoCalcolato }} servizi={serviziQuotati}>
           <Button variant="primary" onClick={handleGenera} disabled={salvataggio}>
             {salvataggio ? 'Salvataggio…' : modificaId ? 'Salva modifiche' : 'Genera offerta'}
           </Button>

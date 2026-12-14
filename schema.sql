@@ -143,6 +143,8 @@ create table if not exists offerte (
   garanzia text,
   validita_offerta text,
   sconto_percentuale numeric(5,2),       -- sconto % sul totale di listino (null = nessuno), vedi migration_sconto.sql
+  costo_trasporto numeric(12,2),         -- servizi facoltativi, non scontati, fuori da `totale` (migration_servizi.sql)
+  costo_installazione numeric(12,2),
   stato text not null default 'bozza' check (stato in ('bozza', 'inviata', 'confermata', 'persa')),
   creato_da text not null,
   created_at timestamptz not null default now(),

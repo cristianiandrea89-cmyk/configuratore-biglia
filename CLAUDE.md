@@ -145,6 +145,10 @@ Le chiavi (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) vanno in `.env` (vedi 
   +~5%. Master e condizioni in OneDrive: 02_Configuratori/Configuratori Biglia/TESTI OFF.2026 (ed. 01/2026 in
   "Archivio ed. 01-2026"); backup stato 01/2026 nella cartella Configuratori Biglia. Le offerte già fatte mantengono i
   prezzi originali (snapshot). **Non ancora importati**: i 20 codici HAINBUCH e il poligonatore T134-00238 (non sono nei Master).
+- **Trasporto e installazione** (`src/lib/servizi.js`, `migration_servizi.sql`): due importi facoltativi per offerta
+  (`costo_trasporto`, `costo_installazione`; proposti 2.500 e 3.000 €, i valori usuali delle offerte 2026). Si sommano dopo
+  l'eventuale sconto (non scontati) e non entrano in `offerte.totale`; nel Word compaiono come righe a parte prima del
+  "PREZZO TOTALE DELLA FORNITURA".
 - **Modalità presentazione** (`src/lib/modalitaDemo.js`): aprendo il sito con `?demo=1` si nasconde ciò che non va
   mostrato a terzi (es. Biglia): Bozze, Storico, Aggiorna prezzi, elenco clienti e Suggerimenti da storico (il campo
   Sconto resta visibile); le rotte nascoste rimandano a `/`. Vale solo per la sessione del browser (sessionStorage): chiudendo/riaprendo il sito o aprendolo senza `?demo=1` si torna alla versione completa. Barra bronzo + etichetta DEMO in demo, barra scura + etichetta INTERNO nella versione completa; il pulsante "Esci" (src/lib/accesso.js) azzera lo sblocco e riporta alla password.

@@ -6,6 +6,7 @@ import { generaWordOfferta } from '../pdf/offertaWord'
 import Button from '../components/Button'
 import { separaTitoloVoce } from '../lib/testoVoce'
 import { calcolaSconto } from '../lib/sconto'
+import { righeServizi, totaleServizi } from '../lib/servizi'
 
 function formattaPrezzo(prezzo) {
   return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(prezzo)
@@ -71,6 +72,8 @@ export default function OffertaDettaglioPage() {
   if (!offerta) return <p className="text-sm text-dgray/70">Caricamento…</p>
 
   const sconto = calcolaSconto(offerta.totale, offerta.sconto_percentuale)
+  const servizi = righeServizi(offerta)
+  const totaleFornitura = (sconto ? sconto.netto : Number(offerta.totale)) + totaleServizi(servizi)
 
   return (
     <div>
@@ -147,7 +150,8 @@ export default function OffertaDettaglioPage() {
           <input type="radio" name="prezziWord" checked={prezziWord === 'finale'} onChange={() => setPrezziWord('finale')} className="mt-0.5 accent-bronze" />
           <span>
             Solo prezzo finale (netto riservato): nasconde tutti i prezzi di listino, resta solo{' '}
-            <span className="font-semibold">{formattaPrezzo(sconto ? sconto.netto : offerta.totale)}</span>
+            <span className="font-semibold">{formattaPrezzo(totaleFornitura)}</span>
+            {servizi.length > 0 && ' (trasporto e installazione restano indicati a parte)'}
           </span>
         </label>
       </fieldset>
@@ -180,7 +184,7 @@ export default function OffertaDettaglioPage() {
       {/* Totale, poi la riga dello sconto, poi la riga del netto (stesso ordine del Word). */}
       <div className="mt-6 max-w-md">
         <div className="flex items-baseline justify-between gap-4 font-heading text-xl font-extrabold text-dgray">
-          <span>Totale</span>
+          <span>{servizi.length ? 'Macchina e accessori' : 'Totale'}</span>
           <span className="text-bronze">{formattaPrezzo(offerta.totale)}</span>
         </div>
         {sconto && (
@@ -192,6 +196,20 @@ export default function OffertaDettaglioPage() {
             <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-gray/40 pt-1 font-heading text-xl font-extrabold text-dgray">
               <span>Netto riservato</span>
               <span className="text-bronze">{formattaPrezzo(sconto.netto)}</span>
+            </div>
+          </>
+        )}
+        {servizi.length > 0 && (
+          <>
+            {servizi.map((s) => (
+              <div key={s.etichetta} className="mt-1 flex items-baseline justify-between gap-4 text-sm text-dgray">
+                <span>{s.etichetta}</span>
+                <span>{formattaPrezzo(s.importo)}</span>
+              </div>
+            ))}
+            <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-gray/40 pt-1 font-heading text-xl font-extrabold text-dgray">
+              <span>Totale fornitura</span>
+              <span className="text-bronze">{formattaPrezzo(totaleFornitura)}</span>
             </div>
           </>
         )}

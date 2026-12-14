@@ -26,6 +26,7 @@ import fotoBMX from '../assets/modelli/bmx.png'
 import { separaTitoloVoce, separaCaratteristicheTecniche, raggruppaSpecifiche, MACRO_SEZIONE_RE } from '../lib/testoVoce'
 import noteVoci from '../data/noteVoci.json'
 import { calcolaSconto } from '../lib/sconto'
+import { righeServizi, totaleServizi } from '../lib/servizi'
 
 // Impaginazione ricalcata sulle offerte Biglia più recenti della cartella OFFERTE
 // 2026 (es. I.M.A.R. B620 YS): A4 compatto con margini ridotti, Calibri 9pt,
@@ -335,7 +336,7 @@ function cellaEconomica(testo, larghezza, { destra = false, intestazione = false
 }
 
 // sconto: risultato di calcolaSconto o null (se presente: totale di listino, riga sconto e netto riservato).
-function tabellaEconomica(righe, totale, sconto = null) {
+function tabellaEconomica(righe, totale, sconto = null, servizi = []) {
   const COL = [5806, 700, 1800, 1800]
   const intestazione = new TableRow({
     tableHeader: true,
@@ -372,7 +373,7 @@ function tabellaEconomica(righe, totale, sconto = null) {
     children: [
       // Come nelle offerte Biglia storiche: "PREZZO TOTALE DELLA FORNITURA"; l'IVA è detta solo nelle
       // condizioni ("I prezzi si intendono al netto dell'IVA").
-      cellaEconomica('PREZZO TOTALE DELLA FORNITURA', COL[0] + COL[1] + COL[2], {
+      cellaEconomica(servizi.length ? 'TOTALE MACCHINA E ACCESSORI' : 'PREZZO TOTALE DELLA FORNITURA', COL[0] + COL[1] + COL[2], {
         intestazione: true,
         destra: true,
         span: 3,
@@ -404,6 +405,28 @@ function tabellaEconomica(righe, totale, sconto = null) {
             rigaScontoNetto('PREZZO NETTO A VOI RISERVATO'),
           ]
         : []),
+      // Servizi dopo lo sconto (non scontati), poi il totale della fornitura.
+      ...(servizi.length
+        ? [
+            ...servizi.map(
+              (s) =>
+                new TableRow({
+                  cantSplit: true,
+                  children: [
+                    cellaEconomica(s.etichetta, COL[0] + COL[1] + COL[2], { destra: true, span: 3, dim: DIM_CORPO }),
+                    cellaEconomica(`EUR ${formattaImporto(s.importo)}`, COL[3], { destra: true, dim: DIM_CORPO }),
+                  ],
+                })
+            ),
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cellaEconomica('PREZZO TOTALE DELLA FORNITURA', COL[0] + COL[1] + COL[2], { bronzo: true, destra: true, span: 3, dim: DIM_CORPO }),
+                cellaEconomica(`EUR ${formattaImporto((sconto ? sconto.netto : Number(totale)) + totaleServizi(servizi))}`, COL[3], { bronzo: true, destra: true, dim: DIM_CORPO }),
+              ],
+            }),
+          ]
+        : []),
     ],
   })
 }
@@ -414,6 +437,8 @@ function schedaSintesi(offerta, modello, numeroVoci, sconto = null, finale = fal
   const META = LARGHEZZA_TESTO / 2
   const bordi = bordiColore(GRIGIO_BORDO)
   const totaleAccessori = Number(offerta.totale) - Number(offerta.prezzo_base_snapshot)
+  const servizi = righeServizi(offerta)
+  const macchinaEAccessori = sconto ? sconto.netto : Number(offerta.totale)
   const campo = (etichetta, valore, grande = false) => [
     paragrafo([run(etichetta.toUpperCase(), { size: 16, color: '7A746F' })], { after: 0 }, { keepNext: true }),
     paragrafo([run(valore || '—', { size: grande ? 22 : 20, bold: grande })], { after: 0 }),
@@ -449,7 +474,7 @@ function schedaSintesi(offerta, modello, numeroVoci, sconto = null, finale = fal
         cantSplit: true,
         children: [
           barra('SINTESI DELL’OFFERTA', false),
-          barra(`EUR ${formattaImporto(sconto ? sconto.netto : offerta.totale)}`, true),
+          barra(`EUR ${formattaImporto(macchinaEAccessori + totaleServizi(servizi))}`, true),
         ],
       }),
       ...(finale
@@ -480,29 +505,40 @@ function schedaSintesi(offerta, modello, numeroVoci, sconto = null, finale = fal
             ),
             riga(campo('Validità offerta', offerta.validita_offerta), campo('Garanzia', offerta.garanzia)),
           ]),
+      ...(servizi.length
+        ? [
+            riga(
+              campo('Macchina e accessori', `EUR ${formattaImporto(macchinaEAccessori)}`, true),
+              campo('Trasporto e installazione', `EUR ${formattaImporto(totaleServizi(servizi))}`, true)
+            ),
+          ]
+        : []),
     ],
   })
 }
 
 // Offerta a prezzo finale ("netto riservato"): nessun prezzo di listino, solo l'importo finale.
-function tabellaPrezzoFinale(importo, conSconto) {
+function tabellaPrezzoFinale(importo, conSconto, servizi = []) {
   const COL = [LARGHEZZA_TESTO - 2600, 2600]
+  const riga = (testo, valore, bronzo = false) =>
+    new TableRow({
+      cantSplit: true,
+      children: [
+        cellaEconomica(testo, COL[0], { bronzo, destra: true, dim: DIM_CORPO }),
+        cellaEconomica(`EUR ${formattaImporto(valore)}`, COL[1], { bronzo, destra: true, dim: DIM_CORPO }),
+      ],
+    })
+  const primaRiga = conSconto ? 'PREZZO NETTO A VOI RISERVATO' : servizi.length ? 'TOTALE MACCHINA E ACCESSORI' : 'PREZZO TOTALE DELLA FORNITURA'
   return new Table({
     width: { size: LARGHEZZA_TESTO, type: WidthType.DXA },
     columnWidths: COL,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          cellaEconomica(conSconto ? 'PREZZO NETTO A VOI RISERVATO' : 'PREZZO TOTALE DELLA FORNITURA', COL[0], {
-            bronzo: true,
-            destra: true,
-            dim: DIM_CORPO,
-          }),
-          cellaEconomica(`EUR ${formattaImporto(importo)}`, COL[1], { bronzo: true, destra: true, dim: DIM_CORPO }),
-        ],
-      }),
-    ],
+    rows: servizi.length
+      ? [
+          riga(primaRiga, importo),
+          ...servizi.map((s) => riga(s.etichetta, s.importo)),
+          riga('PREZZO TOTALE DELLA FORNITURA', importo + totaleServizi(servizi), true),
+        ]
+      : [riga(primaRiga, importo, true)],
   })
 }
 
@@ -851,7 +887,12 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
       importo: Number(v.prezzo_snapshot) * (v.quantita || 1),
     })),
   ]
-  children.push(finale ? tabellaPrezzoFinale(prezzoFinale, Boolean(sconto)) : tabellaEconomica(righeEconomiche, offerta.totale, sconto))
+  const servizi = righeServizi(offerta)
+  children.push(
+    finale
+      ? tabellaPrezzoFinale(prezzoFinale, Boolean(sconto), servizi)
+      : tabellaEconomica(righeEconomiche, offerta.totale, sconto, servizi)
+  )
   children.push(paragrafo([], { after: 80 }))
 
   children.push(titoloSezione('CONDIZIONI DI FORNITURA'))
