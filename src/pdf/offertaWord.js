@@ -146,9 +146,8 @@ function titoloSezione(testo, { nuovaPagina = false } = {}) {
   })
 }
 
-// Riquadro giallo centrato come nei Master Biglia (titolo macchina, intestazione di
-// ogni gruppo di accessori / versione alternativa). Paragrafi consecutivi con gli
-// stessi bordi vengono fusi da Word in un unico riquadro.
+// Riquadro giallo centrato come nei Master Biglia: solo per il titolo della macchina.
+// Paragrafi consecutivi con gli stessi bordi vengono fusi da Word in un unico riquadro.
 const BORDO_RIQUADRO = { style: BorderStyle.SINGLE, size: 6, space: 1, color: GRIGIO_SCURO }
 function riquadro(testo, { primo = true, ultimo = true, bold = true, size = 24 } = {}) {
   return new Paragraph({
@@ -162,6 +161,106 @@ function riquadro(testo, { primo = true, ultimo = true, bold = true, size = 24 }
     shading: { type: ShadingType.CLEAR, fill: BRONZO, color: 'auto' },
     children: [run(testo, { bold, size })],
   })
+}
+
+// Testatina ("IN DOTAZIONE", gruppi di accessori, versioni alternative): a sinistra,
+// senza fondo, con un filetto bronzo sotto, come i titoli di sezione.
+function testatina(testo) {
+  return new Paragraph({
+    keepNext: true,
+    keepLines: true,
+    spacing: { before: 200, after: 100 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 8, space: 2, color: BRONZO } },
+    children: [run(testo, { bold: true, size: 24 })],
+  })
+}
+
+// I Master hanno i titoli di torretta e dotazione nella colonna di sinistra, su più righe; l'importazione
+// li ha spezzati dentro le etichette ("Torretta coppia", "Portautensili in nr. 4 …", "Mandrinetti .").
+// Qui si ricompongono titoli e righe per il Word, senza toccare i dati salvati.
+const MANDRINI = 'Mandrinetti motorizzati in dotazione'
+const CHIAVI = 'Dotazione mandrinetti'
+const PORTAUTENSILI = 'Portautensili in dotazione'
+function sistemaSpecifiche(specifiche) {
+  const uscita = []
+  let torretta = null // titolo del blocco torretta in cui ci si trova
+  let dotazione = null // gruppi della dotazione (nome → righe), nell'ordine in cui compaiono
+  let corrente = null
+  let refrigerante = false // "Impianto refrigerante:", spezzato allo stesso modo
+  const aggiungi = (gruppo, etichetta, valore) => {
+    corrente = gruppo
+    if (!dotazione.has(gruppo)) dotazione.set(gruppo, [])
+    dotazione.get(gruppo).push({ gruppo, etichetta, valore: valore ?? '' })
+  }
+  const chiudiDotazione = () => {
+    if (dotazione) for (const righe of dotazione.values()) uscita.push(...righe)
+    dotazione = null
+    corrente = null
+  }
+
+  for (const r of specifiche) {
+    let etichetta = (r.etichetta ?? '').trim()
+    const gruppo = r.gruppo || ''
+    if (!dotazione && (/^Mandrinetti$/.test(etichetta) || /^Portautensili (in )?nr\./.test(etichetta) || /^(in )?dotazione$/i.test(gruppo))) {
+      dotazione = new Map()
+    } else if (dotazione && !/^(portautensili|motorizzat[ae]|(in )?dotazione)$/i.test(gruppo)) {
+      chiudiDotazione()
+    }
+
+    if (!dotazione) {
+      if (/^Impianto capacità vasca/i.test(etichetta)) {
+        refrigerante = true
+        uscita.push({ ...r, gruppo: 'Impianto refrigerante', etichetta: etichetta.replace(/^Impianto /i, '') })
+        continue
+      }
+      if (refrigerante && /^refrigerante$/i.test(gruppo)) {
+        uscita.push({ ...r, gruppo: 'Impianto refrigerante' })
+        continue
+      }
+      refrigerante = false
+      const platorello = etichetta.match(/^(Torrett[ae]) (platorello.*)$/)
+      if (platorello) {
+        torretta = `${platorello[1]} portautensili`
+        uscita.push({ ...r, gruppo: torretta, etichetta: platorello[2] })
+      } else if (torretta && /^Trasmissione potenza/.test(etichetta)) {
+        torretta = 'Trasmissione torretta motorizzata'
+        uscita.push({ ...r, gruppo: torretta, etichetta: etichetta.replace(/^Trasmissione /, '') })
+      } else if (torretta && /^(portautensili|motorizzat[ae])$/i.test(gruppo)) {
+        uscita.push({ ...r, gruppo: torretta, etichetta: etichetta.replace(/^Torrett[ae] (?=coppia)/, '') })
+      } else {
+        torretta = null
+        uscita.push(r)
+      }
+      continue
+    }
+
+    if (/^Asse C /.test(etichetta)) {
+      uscita.push({ ...r, gruppo: torretta || gruppo }) // non è dotazione: resta con la torretta
+    } else if (/^Mandrinetti$/.test(etichetta)) {
+      aggiungi(MANDRINI, r.valore, '')
+    } else if (/^motorizzati /.test(etichetta)) {
+      aggiungi(MANDRINI, etichetta.replace(/^motorizzati /, ''), r.valore)
+    } else if (/^Dotazione$/.test(etichetta)) {
+      aggiungi(CHIAVI, r.valore, '')
+    } else if (/^Mandrinetti\s*\.$/.test(etichetta) && dotazione.has(CHIAVI)) {
+      dotazione.get(CHIAVI).at(-1).valore = r.valore
+    } else if (/^Portautensili (in )?(?=nr\.)/.test(etichetta)) {
+      aggiungi(PORTAUTENSILI, etichetta.replace(/^Portautensili (in )?/, ''), r.valore)
+    } else if (/^Extra dotazione/i.test(etichetta)) {
+      corrente = 'Extra dotazione'
+    } else {
+      // In qualche Master due voci sono finite sulla stessa riga ("… dis.41.03.36.00 nr. 1 …").
+      const doppia = etichetta.match(/^(.*?)\s+(dis\.\s?[\d.-]+)\s+(nr\..+)$/)
+      const dove = corrente || MANDRINI
+      if (doppia) {
+        aggiungi(dove, doppia[1], doppia[2])
+        etichetta = doppia[3]
+      }
+      aggiungi(dove, etichetta, r.valore)
+    }
+  }
+  chiudiDotazione()
+  return uscita
 }
 
 // Riga "etichetta ........ € importo" con l'importo allineato a destra (come i prezzi dei Master).
@@ -214,8 +313,9 @@ async function caricaImmagine(src, larghezza) {
 
 // Tabella a due colonne etichetta/valore con bordi grigi (caratteristiche tecniche).
 // unita: tiene tutte le righe sulla stessa pagina (e agganciate al paragrafo seguente).
+// chiusa: con unita, l’ultima riga non si aggancia a ciò che segue (blocco intero ma indipendente).
 // Righe alternate in bianco sporco e valori in grassetto per scorrere meglio le colonne.
-function tabellaSpecifiche(righe, { unita = false, larghezza = LARGHEZZA_TESTO, colEtichetta = null, evidenza = false } = {}) {
+function tabellaSpecifiche(righe, { unita = false, chiusa = false, larghezza = LARGHEZZA_TESTO, colEtichetta = null, evidenza = false } = {}) {
   // Se non è fissata, la colonna dei valori si allarga quanto serve perché il valore più lungo
   // (es. "SET di nr. 2 chiavi per ER-25QF (ed ER32)") stia su una riga sola: ~112 twip per
   // carattere a 10pt grassetto, tra 3306 e 6200.
@@ -231,6 +331,7 @@ function tabellaSpecifiche(righe, { unita = false, larghezza = LARGHEZZA_TESTO, 
     width: { size: larghezza, type: WidthType.DXA },
     columnWidths: [colEtichetta, colValore],
     rows: righe.map((s, i) => {
+      const agganciata = unita && (!chiusa || i < righe.length - 1)
       const sfondo = evidenza
         ? { type: ShadingType.CLEAR, fill: i % 2 === 1 ? BRONZO_CHIARO : 'FFFFFF', color: 'auto' }
         : i % 2 === 1
@@ -243,7 +344,7 @@ function tabellaSpecifiche(righe, { unita = false, larghezza = LARGHEZZA_TESTO, 
             width: { size: colEtichetta, type: WidthType.DXA },
             borders: bordi,
             shading: sfondo,
-            children: [paragrafo([run(s.etichetta ?? '', { size: DIM_TABELLA })], { after: 0 }, { keepNext: unita })],
+            children: [paragrafo([run(s.etichetta ?? '', { size: DIM_TABELLA })], { after: 0 }, { keepNext: agganciata })],
           }),
           new TableCell({
             width: { size: colValore, type: WidthType.DXA },
@@ -253,7 +354,7 @@ function tabellaSpecifiche(righe, { unita = false, larghezza = LARGHEZZA_TESTO, 
               paragrafo(
                 [run(s.valore ?? '', { size: DIM_TABELLA, bold: true })],
                 { after: 0 },
-                { alignment: AlignmentType.RIGHT, keepNext: unita }
+                { alignment: AlignmentType.RIGHT, keepNext: agganciata }
               ),
             ],
           }),
@@ -731,22 +832,22 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
   if (modello.specifiche_tecniche?.length > 0) {
     // Le caratteristiche tecniche partono sempre da una pagina nuova.
     children.push(titoloSezione('CARATTERISTICHE TECNICHE', { nuovaPagina: true }))
-    const unita = unitaSpecifiche(modello.specifiche_tecniche)
+    const unita = unitaSpecifiche(sistemaSpecifiche(modello.specifiche_tecniche))
     const corta = (u) => u.righe.length > 0 && u.righe.length <= 8
     // Gruppo "in dotazione": è ciò che è compreso nel prezzo, quindi riquadro dedicato e
     // tabelle con bordo bronzo (il resto delle caratteristiche resta in grigio).
-    const eDotazione = (u) => /^(in )?dotazione$/i.test((u.padre || '').trim())
+    const eDotazione = (u) => /dotazione/i.test(u.padre || '')
     let dotazioneAperta = false
     for (let k = 0; k < unita.length; k++) {
       const u = unita[k]
       const prossima = unita[k + 1]
       if (eDotazione(u)) {
         if (!dotazioneAperta) {
-          children.push(riquadro('IN DOTAZIONE', { size: 24 }))
+          children.push(testatina('IN DOTAZIONE'))
           dotazioneAperta = true
         }
         if (u.titolo && !/^(in )?dotazione:?$/i.test(u.titolo.trim())) children.push(sottotitolo(u.titolo, 60))
-        if (u.righe.length > 0) children.push(tabellaSpecifiche(u.righe, { evidenza: true }))
+        if (u.righe.length > 0) children.push(tabellaSpecifiche(u.righe, { evidenza: true, unita: true, chiusa: true }))
         continue
       }
       dotazioneAperta = false
@@ -756,7 +857,7 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
         k++
       } else {
         if (u.titolo) children.push(sottotitolo(u.titolo, k === 0 ? 0 : 100))
-        if (u.righe.length > 0) children.push(tabellaSpecifiche(u.righe))
+        if (u.righe.length > 0) children.push(tabellaSpecifiche(u.righe, { unita: true, chiusa: true }))
       }
     }
   }
@@ -764,7 +865,8 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
   if (modello.macroistruzioni) {
     for (const riga of modello.macroistruzioni.split('\n').filter(Boolean)) {
       if (MACRO_SEZIONE_RE.test(riga)) children.push(titoloSezione(riga))
-      else children.push(paragrafo([run(riga)], { after: 100 }))
+      // Una riga che finisce con i due punti ("Cicli fissi di:") resta con l’inizio del suo elenco.
+      else children.push(paragrafo([run(riga)], { after: 100 }, { keepNext: /:\s*$/.test(riga) }))
     }
   }
 
@@ -784,7 +886,7 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
       const { intro, righe } = separaCaratteristicheTecniche(resto)
       const nome = titolo || v.descrizione_snapshot.slice(0, 60)
       if (supplemento) {
-        children.push(riquadro(`${prefissoQuantita(v)}${titoloVersione(v.descrizione_snapshot) || nome}`))
+        children.push(testatina(`${prefissoQuantita(v)}${titoloVersione(v.descrizione_snapshot) || nome}`))
         // Con titolo ricavato da "ASA n"/"foro n" il resto breve ("foro 102,5") è già nel riquadro.
         if (intro && intro.length > 30) children.push(paragrafo([run(intro)], { after: 60 }, { keepNext: true, keepLines: true }))
         if (righe.length > 0) children.push(tabellaSpecifiche(righe, { unita: true }))
@@ -796,7 +898,7 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
             : rigaPrezzo(`${prefissoQuantita(v)}${nome}`, importoRiga(v), { keepNext: true })
         )
         if (intro) children.push(paragrafo([run(intro)], { after: 60 }, { keepNext: righe.length > 0 }))
-        if (righe.length > 0) children.push(tabellaSpecifiche(righe, { unita: false }))
+        if (righe.length > 0) children.push(tabellaSpecifiche(righe, { unita: true, chiusa: true }))
         else if (!intro && resto) children.push(paragrafo([run(resto)], { after: 100 }))
       }
     }
@@ -816,7 +918,7 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
       gruppi.get(chiave).push(v)
     }
     for (const [gruppo, lista] of gruppi) {
-      children.push(riquadro(gruppo.toUpperCase()))
+      children.push(testatina(gruppo.toUpperCase()))
       for (const v of lista) {
         const nota = v.codice_snapshot && noteSopra.get(`${gruppoDi(v)}|${v.codice_snapshot}`)
         if (nota) {
