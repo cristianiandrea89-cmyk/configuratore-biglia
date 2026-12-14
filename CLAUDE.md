@@ -149,6 +149,8 @@ Le chiavi (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) vanno in `.env` (vedi 
   (`costo_trasporto`, `costo_installazione`; proposti 2.500 e 3.000 €, i valori usuali delle offerte 2026). Si sommano dopo
   l'eventuale sconto (non scontati) e non entrano in `offerte.totale`; nel Word compaiono come righe a parte prima del
   "PREZZO TOTALE DELLA FORNITURA".
+  Anti doppia quotazione (`TESTI_SERVIZIO` in `NuovaOffertaPage`): scrivendo un importo "Resa"/"Messa in funzione" (frase intera delle condizioni Biglia, con la cifra di Installazione) si adeguano
+  da soli; se restano in conflitto il pulsante "Genera offerta" è disabilitato.
 - **Ripartenza da un'offerta** (`src/lib/ripartenza.js`): `/?da=<id offerta app>` o `/?storica=<id archivio>` precompilano una
   NUOVA offerta sulla versione attiva del modello (prezzi attuali). Dall'archivio le voci sono riconosciute dal testo (da
   verificare); se il documento riporta l'intero listino accessori non se ne preseleziona nessuna.

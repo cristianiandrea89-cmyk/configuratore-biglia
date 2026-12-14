@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchClienti, trovaOCreaCliente } from '../lib/clienti'
 import { fetchModelliAttivi, fetchModelloConVoci, fetchCondizioniStandard } from '../lib/modelli'
@@ -96,7 +96,37 @@ function raggruppa(voci) {
   return { optionalMacchina, versioniAlternative, accessoriPerGruppo }
 }
 
-const formattaEuro = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n)
+const formattaEuro = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).format(n)
+
+// Testo di "Messa in funzione" (quello delle condizioni Biglia): la cifra è quella scelta nel campo Installazione.
+const CIFRA_RE = /(al costo di\s*€\s*)(\d[\d.]*(?:,\d{1,2})?)/i
+// Le vecchie formulazioni accorciate (bozze e offerte salvate) si sostituiscono con la frase intera.
+const TESTI_ABBREVIATI_RE = /Ulteriori giornate consecutive \+ spese di vitto e alloggio del tecnico fatturate|Le eventuali giornate aggiuntive/i
+const formattaCifra = (n) =>
+  new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(n)
+const testoMessaInFunzione = (importo) =>
+  `n. 1 giornata lavorativa (n. 8 ore) al costo di € ${formattaCifra(importo)} netti. Ulteriori giornate consecutive alla prima giornata + spese di vitto e alloggio del tecnico Vi saranno fatturate a consuntivo alle tariffe applicate dalla E.B.S. s.r.l. la nostra società di servizi. Nel caso di giornate non consecutive alla prima giornata oltre alle spese sopra indicate Vi saranno fatturate anche le spese di viaggio.`
+
+// Come si adegua il testo collegato a un servizio quotato, e quando lo contraddice.
+const TESTI_SERVIZIO = {
+  costo_trasporto: {
+    campo: 'resa',
+    adegua: () => 'Franco Vostro stabilimento',
+    conflitto: (testo) => /franco\s+officine/i.test(testo),
+  },
+  costo_installazione: {
+    campo: 'messa_in_funzione',
+    // Se la frase ha già una cifra si cambia solo quella (restano le modifiche a mano), altrimenti frase intera.
+    adegua: (testo, importo) =>
+      CIFRA_RE.test(testo) && !TESTI_ABBREVIATI_RE.test(testo)
+        ? testo.replace(CIFRA_RE, (_, prima) => prima + formattaCifra(importo))
+        : testoMessaInFunzione(importo),
+    conflitto: (testo, importo) => {
+      const cifra = testo.match(CIFRA_RE)?.[2]
+      return /inclus/i.test(testo) || Boolean(cifra && leggiImporto(cifra) !== importo)
+    },
+  },
+}
 
 const CAMPI_CONDIZIONI = [
   ['consegna', 'Consegna'],
@@ -480,12 +510,34 @@ export default function NuovaOffertaPage() {
 
   const scontoCalcolato = useMemo(() => calcolaSconto(totale, leggiPercentuale(sconto)), [totale, sconto])
   const serviziQuotati = righeServizi(Object.fromEntries(SERVIZI.map((s) => [s.campo, leggiImporto(importiServizi[s.campo])])))
-  // Allinea i testi delle condizioni ai servizi quotati (solo su richiesta del venditore).
+  // Scrivendo un importo il testo collegato si adegua da solo; togliendolo torna quello di prima.
+  const testiPrima = useRef({})
+  const testiAuto = useRef({})
+  function impostaServizio(chiave, valore) {
+    const { campo, adegua } = TESTI_SERVIZIO[chiave]
+    const prima = leggiImporto(importiServizi[chiave])
+    const dopo = leggiImporto(valore)
+    setImportiServizi((prev) => ({ ...prev, [chiave]: valore }))
+    if (dopo) {
+      if (!prima) testiPrima.current[campo] = condizioni[campo]
+      const nuovo = adegua(condizioni[campo] || '', dopo)
+      testiAuto.current[campo] = nuovo
+      setCondizioni((prev) => ({ ...prev, [campo]: nuovo }))
+    } else if (prima && condizioni[campo] === testiAuto.current[campo] && testiPrima.current[campo] !== undefined) {
+      setCondizioni((prev) => ({ ...prev, [campo]: testiPrima.current[campo] }))
+    }
+  }
+  // Rete di sicurezza (bozze, ripartenze, testi modificati a mano): con un conflitto non si genera.
+  const conflitti = Object.entries(TESTI_SERVIZIO).filter(([chiave, { campo, conflitto }]) => {
+    const importo = leggiImporto(importiServizi[chiave])
+    return importo && conflitto(condizioni[campo] || '', importo)
+  })
   const adeguaCondizioni = () =>
     setCondizioni((prev) => ({
       ...prev,
-      ...(leggiImporto(importiServizi.costo_trasporto) ? { resa: 'Franco Vostro stabilimento' } : {}),
-      ...(leggiImporto(importiServizi.costo_installazione) ? { messa_in_funzione: 'Come da voce “Installazione e corso d’istruzione”.' } : {}),
+      ...Object.fromEntries(
+        conflitti.map(([chiave, { campo, adegua }]) => [campo, adegua(prev[campo] || '', leggiImporto(importiServizi[chiave]))])
+      ),
     }))
 
   async function handleGenera() {
@@ -674,7 +726,7 @@ export default function NuovaOffertaPage() {
                 Composizione base
               </span>
               <span className="font-heading text-lg font-extrabold text-bronze">
-                {new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(modello.prezzo_base)}
+                {new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).format(modello.prezzo_base)}
               </span>
             </button>
             {composizioneAperta && (
@@ -835,7 +887,7 @@ export default function NuovaOffertaPage() {
                             )}
                           </p>
                           <span className="font-medium text-dgray whitespace-nowrap">
-                            {new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(v.prezzo)}
+                            {new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).format(v.prezzo)}
                           </span>
                         </div>
                         {righe.length > 0 && (
@@ -965,13 +1017,13 @@ export default function NuovaOffertaPage() {
                     type="text"
                     inputMode="decimal"
                     value={importiServizi[s.campo] || ''}
-                    onChange={(e) => setImportiServizi((prev) => ({ ...prev, [s.campo]: e.target.value }))}
+                    onChange={(e) => impostaServizio(s.campo, e.target.value)}
                     placeholder="non quotato"
                     className="w-full border border-gray/40 rounded-sm px-3 py-2 text-sm focus:outline-none focus:border-bronze"
                   />
                   <button
                     type="button"
-                    onClick={() => setImportiServizi((prev) => ({ ...prev, [s.campo]: String(s.proposto) }))}
+                    onClick={() => impostaServizio(s.campo, String(s.proposto))}
                     className="mt-1 text-xs text-bronze hover:underline"
                   >
                     Usa {s.proposto.toLocaleString('it-IT', { useGrouping: 'always' })} €
@@ -979,10 +1031,11 @@ export default function NuovaOffertaPage() {
                 </div>
               ))}
             </div>
-            {serviziQuotati.length > 0 && (
-              <p className="mt-2 text-xs text-dgray">
-                Controlla “Resa” e “Messa in funzione” qui sotto: il testo standard esclude il trasporto e indica 2.000 € a giornata.{' '}
-                <button type="button" onClick={adeguaCondizioni} className="font-semibold text-bronze hover:underline">
+            {conflitti.length > 0 && (
+              <p className="mt-2 text-xs font-semibold text-red-600">
+                Doppia quotazione: il testo di {conflitti.map(([, c]) => (c.campo === 'resa' ? '“Resa”' : '“Messa in funzione”')).join(' e ')} contraddice
+                l’importo qui sopra.{' '}
+                <button type="button" onClick={adeguaCondizioni} className="text-bronze underline">
                   Adegua i testi
                 </button>
               </p>
@@ -1014,7 +1067,12 @@ export default function NuovaOffertaPage() {
 
       {modello && (
         <TotaleBar totale={totale} sconto={{ valore: sconto, onChange: setSconto, calcolo: scontoCalcolato }} servizi={serviziQuotati}>
-          <Button variant="primary" onClick={handleGenera} disabled={salvataggio}>
+          {conflitti.length > 0 && (
+            <button type="button" onClick={adeguaCondizioni} className="text-xs font-semibold text-red-600 underline">
+              Doppia quotazione: adegua i testi
+            </button>
+          )}
+          <Button variant="primary" onClick={handleGenera} disabled={salvataggio || conflitti.length > 0}>
             {salvataggio ? 'Salvataggio…' : modificaId ? 'Salva modifiche' : 'Genera offerta'}
           </Button>
         </TotaleBar>

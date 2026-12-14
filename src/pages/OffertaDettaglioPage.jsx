@@ -9,7 +9,7 @@ import { calcolaSconto } from '../lib/sconto'
 import { righeServizi, totaleServizi } from '../lib/servizi'
 
 function formattaPrezzo(prezzo) {
-  return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(prezzo)
+  return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }).format(prezzo)
 }
 
 export default function OffertaDettaglioPage() {

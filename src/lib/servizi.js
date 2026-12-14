@@ -1,9 +1,9 @@
 // Servizi facoltativi a prezzo (trasporto, installazione): si sommano DOPO l'eventuale sconto, quindi
 // non vengono scontati. `offerte.totale` resta il totale di macchina + accessori.
-// I prezzi proposti sono quelli usuali nelle offerte Biglia 2026 (es. MACERA 06/2026).
+// I prezzi proposti sono quelli usuali nelle offerte Biglia 2026 (trasporto come MACERA 06/2026, installazione = 1 giornata Biglia).
 export const SERVIZI = [
   { campo: 'costo_trasporto', etichetta: 'Trasporto, scarico e posizionamento', proposto: 2500 },
-  { campo: 'costo_installazione', etichetta: 'Installazione e corso d’istruzione', proposto: 3000 },
+  { campo: 'costo_installazione', etichetta: 'Installazione e corso d’istruzione', proposto: 2000 },
 ]
 
 // Importo scritto a mano: accetta "2500", "2.500", "2.500,50", "€ 2.500". Vuoto o non valido = null.
