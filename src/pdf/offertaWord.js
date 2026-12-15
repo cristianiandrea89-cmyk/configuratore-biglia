@@ -885,7 +885,9 @@ export async function generaWordOfferta(offerta, { prezzi = 'listino' } = {}) {
       const { titolo, resto } = titoloEResto(v.descrizione_snapshot)
       const { intro, righe } = separaCaratteristicheTecniche(resto)
       const nome = titolo || v.descrizione_snapshot.slice(0, 60)
-      if (supplemento) {
+      // Solo le versioni alternative con tabella di caratteristiche (es. mandrino ASA 8”) hanno testatina e riga
+      // SUPPLEMENTO; le altre (es. TESTINA) escono come le altre voci, con il prezzo sulla riga del titolo.
+      if (supplemento && righe.length > 0) {
         children.push(testatina(`${prefissoQuantita(v)}${titoloVersione(v.descrizione_snapshot) || nome}`))
         // Con titolo ricavato da "ASA n"/"foro n" il resto breve ("foro 102,5") è già nel riquadro.
         if (intro && intro.length > 30) children.push(paragrafo([run(intro)], { after: 60 }, { keepNext: true, keepLines: true }))
