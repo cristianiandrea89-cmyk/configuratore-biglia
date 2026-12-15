@@ -1,4 +1,59 @@
 {
+  "B750Y": {
+    "totaleOfferte": 13,
+    "voci": [
+      {
+        "codice": "10.88.16.00",
+        "descNorm": "portautensileradiale25x25",
+        "conteggio": 13
+      },
+      {
+        "codice": "41.03.37.00",
+        "descNorm": "portautensileradialecorto25x25",
+        "conteggio": 13
+      },
+      {
+        "codice": null,
+        "descNorm": "tastatoreelettronicoperlazzeramentoutensileedeltipobasculant",
+        "conteggio": 12
+      },
+      {
+        "codice": null,
+        "descNorm": "pompasupplementareda25barcon10lmincompletadifiltroacartuccia",
+        "conteggio": 12
+      },
+      {
+        "codice": "10.57.75.00",
+        "descNorm": "portabarenodia32h80",
+        "conteggio": 10
+      },
+      {
+        "codice": "10.57.75.03.1",
+        "descNorm": "tappodia32",
+        "conteggio": 10
+      },
+      {
+        "codice": "10.88.09.00",
+        "descNorm": "portabarenodia40h80",
+        "conteggio": 10
+      },
+      {
+        "codice": "10.57.72.02.1",
+        "descNorm": "tappodia40",
+        "conteggio": 10
+      },
+      {
+        "codice": "41.03.36.00",
+        "descNorm": "portautensilefrontale25x25",
+        "conteggio": 10
+      },
+      {
+        "codice": "41.14.10.01",
+        "descNorm": "boccoladiriduzionedia3212",
+        "conteggio": 10
+      }
+    ]
+  },
   "B620-Y": {
     "totaleOfferte": 5,
     "voci": [
@@ -601,61 +656,6 @@
         "codice": "41.14.10.01",
         "descNorm": "boccoladiriduzionedia3212",
         "conteggio": 4
-      }
-    ]
-  },
-  "B750Y": {
-    "totaleOfferte": 12,
-    "voci": [
-      {
-        "codice": null,
-        "descNorm": "tastatoreelettronicoperlazzeramentoutensileedeltipobasculant",
-        "conteggio": 12
-      },
-      {
-        "codice": null,
-        "descNorm": "pompasupplementareda25barcon10lmincompletadifiltroacartuccia",
-        "conteggio": 12
-      },
-      {
-        "codice": "10.88.16.00",
-        "descNorm": "portautensileradiale25x25",
-        "conteggio": 12
-      },
-      {
-        "codice": "41.03.37.00",
-        "descNorm": "portautensileradialecorto25x25",
-        "conteggio": 12
-      },
-      {
-        "codice": null,
-        "descNorm": "pistolaperlavaggiomacchinaafinelavoro",
-        "conteggio": 10
-      },
-      {
-        "codice": null,
-        "descNorm": "versioniconmandrinoasa8elettromandrinoasa8foro82fornitoinalt",
-        "conteggio": 9
-      },
-      {
-        "codice": "10.57.75.00",
-        "descNorm": "portabarenodia32h80",
-        "conteggio": 9
-      },
-      {
-        "codice": "10.57.75.03.1",
-        "descNorm": "tappodia32",
-        "conteggio": 9
-      },
-      {
-        "codice": "10.88.09.00",
-        "descNorm": "portabarenodia40h80",
-        "conteggio": 9
-      },
-      {
-        "codice": "10.57.72.02.1",
-        "descNorm": "tappodia40",
-        "conteggio": 9
       }
     ]
   },
