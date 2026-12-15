@@ -102,6 +102,8 @@ const formattaEuro = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', 
 const CIFRA_RE = /(al costo di\s*€\s*)(\d[\d.]*(?:,\d{1,2})?)/i
 // Le vecchie formulazioni accorciate (bozze e offerte salvate) si sostituiscono con la frase intera.
 const TESTI_ABBREVIATI_RE = /Ulteriori giornate consecutive \+ spese di vitto e alloggio del tecnico fatturate|Le eventuali giornate aggiuntive/i
+// Formula che rimanda alla voce quotata ("la prima giornata è inclusa nella voce “Installazione…”"): non è una doppia quotazione.
+const NELLA_VOCE_RE = /inclusa nella voce\s*[“"]Installazione/i
 const formattaCifra = (n) =>
   new Intl.NumberFormat('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(n)
 const testoMessaInFunzione = (importo) =>
@@ -118,12 +120,14 @@ const TESTI_SERVIZIO = {
     campo: 'messa_in_funzione',
     // Se la frase ha già una cifra si cambia solo quella (restano le modifiche a mano), altrimenti frase intera.
     adegua: (testo, importo) =>
-      CIFRA_RE.test(testo) && !TESTI_ABBREVIATI_RE.test(testo)
-        ? testo.replace(CIFRA_RE, (_, prima) => prima + formattaCifra(importo))
-        : testoMessaInFunzione(importo),
+      NELLA_VOCE_RE.test(testo)
+        ? testo
+        : CIFRA_RE.test(testo) && !TESTI_ABBREVIATI_RE.test(testo)
+          ? testo.replace(CIFRA_RE, (_, prima) => prima + formattaCifra(importo))
+          : testoMessaInFunzione(importo),
     conflitto: (testo, importo) => {
       const cifra = testo.match(CIFRA_RE)?.[2]
-      return /inclus/i.test(testo) || Boolean(cifra && leggiImporto(cifra) !== importo)
+      return (/inclus/i.test(testo) && !NELLA_VOCE_RE.test(testo)) || Boolean(cifra && leggiImporto(cifra) !== importo)
     },
   },
 }
